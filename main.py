@@ -10,61 +10,92 @@ from util import define_color
 
 
 
-# Constants
-SPEED  				= 160
-DISTANCE_STOP		= 10
-DISTANCE_SAFE		= 30
-
-
-
+# Constants.
+BASE_SPEED			= 160
+DISTANCE_STOP		= 15
+DISTANCE_MANEUVER	= 25
 
 # Initialize the EV3 brick.
-ev3 = EV3Brick()
+ev3 				= EV3Brick()
 
 # Inicialize the motors.
-left_motor  = Motor(Port.B)
-right_motor = Motor(Port.C)
+left_motor			= Motor(Port.B)
+right_motor			= Motor(Port.C)
 
 # Initialize sensors.
-left_color_sensor  = ColorSensor(Port.S1)
-right_color_sensor = ColorSensor(Port.S4)
-infrared_sensor	   = InfraredSensor(Port.S2)
+left_color_sensor	= ColorSensor(Port.S1)
+right_color_sensor	= ColorSensor(Port.S4)
+distance_sensor		= InfraredSensor(Port.S2)
 
+# Define colors.
 #BLACK = define_color(ev3, left_color_sensor)
 #WHITE = define_color(ev3, right_color_sensor)
-BLACK  = 8
-WHITE  = 40
+BLACK				= 8
+WHITE				= 40
+THRESHOLD			= (BLACK + WHITE) / 2
 
 robot = DriveBase(left_motor, right_motor, wheel_diameter=50, axle_track=95)
 
-# PID factors
+# PID factors.
 KP					= 4.2	# Proportional gain
 KI					= 0.002	# Integral gain
 KD					= 0.04	# Derivative gain
 
-# Variables
+# Variables.
 error				= 0
 integral			= 0
 previous_error		= 0
+tick				= 0
 
 
 
 
-# Follow Line
 while True:
 	
-	# TODO: Obstacle avoidance
+	# Obstacle avoidance
+	if distance_sensor.distance() < DISTANCE_STOP:
+		robot.stop()
+		# Go back to a safe maneuvering distance.
+		while distance_sensor.distance() < DISTANCE_MANEUVER:
+			robot.drive(-BASE_SPEED, 0)
+			wait(10)
+		#robot.stop()
+		# Vira à direita
+		robot.turn(90)
+		# Faz uma curva gradual em volta do obstáculo até encontrar a linha
+		# O tick é usado para evitar que o robô pare na linha de onde saiu
+		while ((left_color_sensor.reflection() > THRESHOLD/2 and 
+			   right_color_sensor.reflection() > THRESHOLD/2) or tick < 50):
+			robot.drive(BASE_SPEED, -40)	# Ajuste o valor de turn_rate para controlar a curva
+			tick += 1
+			wait(10)
+		
+		# Após encontrar a linha, alinha-se a ela.
+		# Anda um pouco para frente para garantir que as rodas estejam na linha
+		# Depois vira à direita para alinhar-se à linha
+		robot.straight(50)
+		while left_color_sensor.reflection() > THRESHOLD:
+			robot.drive(0, 75)  # turn in place continuously
+			wait(10)            # allow sensor re-check during turn
+		#robot.stop()
+		
+		tick			= 0
+		integral		= 0
+		previous_error	= 0
 	
 	
+	#TODO: Implementar um controle de velocidade que acelera nas retas e desacelera nas curvas.
+	
+	
+	# Line following
 	error		= left_color_sensor.reflection() - right_color_sensor.reflection()
 	integral   += error
 	derivative	= error - previous_error
 	
 	turn_rate  = ((KP * error) + (KI * integral) + (KD * derivative))
+	robot.drive(BASE_SPEED, turn_rate)
+	previous_error = error	
 	
-	robot.drive(SPEED, turn_rate)
-	
-	previous_error = error
 	wait(10)
 	
 	
