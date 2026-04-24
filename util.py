@@ -1,5 +1,5 @@
 from pybricks.hubs import EV3Brick
-from pybricks.parameters import Stop
+from pybricks.parameters import Stop, Button
 from pybricks.tools import wait
 
 DUTY_LIMIT = 40
@@ -22,3 +22,15 @@ def define_color(ev3, color_sensor, sample_count=100, sample_wait_ms=50):
 		pass
 	ev3.screen.clear()
 	return average_color
+
+# Define the obstacle turn side. Return 1 for right, -1 for left
+def define_obstacle_turn_side(ev3):
+	ev3.screen.print("Select obstacle\nturn side. Press\nleft or right button")
+	while True:
+		if Button.LEFT in ev3.buttons.pressed():
+			ev3.screen.clear()
+			return -1
+		elif Button.RIGHT in ev3.buttons.pressed():
+			ev3.screen.clear()
+			return 1
+	
